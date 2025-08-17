@@ -1,0 +1,424 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>vllama - AI Coding Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'vscode-bg': '#1E1E1E',
+                        'vscode-panel': '#252526',
+                        'vscode-surface': '#2D2D30',
+                        'vscode-border': '#3E3E42',
+                        'vscode-text': '#CCCCCC',
+                        'vscode-text-secondary': '#969696',
+                        'vscode-blue': '#007ACC',
+                        'vscode-green': '#00BC7E',
+                        'vscode-yellow': '#FFC107',
+                        'vscode-red': '#F44747',
+                        'vscode-input': '#3C3C3C',
+                        'vscode-hover': '#2A2D2E'
+                    },
+                    fontFamily: {
+                        'mono': ['Fira Code', 'Monaco', 'Consolas', 'monospace'],
+                        'ui': ['Segoe UI', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide@0.263.1/dist/umd/lucide.css">
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.1/dist/umd/lucide.js"></script>
+</head>
+<body class="bg-vscode-bg text-vscode-text font-ui overflow-hidden">
+    <!-- @COMPONENT: VllamaApp [Main application container] -->
+    <div class="flex flex-col h-screen max-h-screen">
+        <!-- @COMPONENT: Header [Status and controls] -->
+        <header class="flex items-center justify-between px-4 py-2 bg-vscode-panel border-b border-vscode-border shrink-0">
+            <div class="flex items-center space-x-3">
+                <div class="flex items-center space-x-2">
+                    <div class="w-2 h-2 bg-vscode-green rounded-full"></div>
+                    <span class="text-sm font-medium">vllama</span>
+                </div>
+                <!-- Status Pill -->
+                <div class="flex items-center space-x-2 px-3 py-1 bg-vscode-surface rounded-full text-xs" role="status" aria-live="polite">
+                    <div class="w-1.5 h-1.5 bg-vscode-blue rounded-full animate-pulse"></div>
+                    <span data-bind="agentStatus">Thinking...</span>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <!-- Indexing Progress (conditional) -->
+                <div class="hidden items-center space-x-2" data-state="indexing">
+                    <div class="w-32 h-1 bg-vscode-input rounded-full overflow-hidden">
+                        <div class="w-3/4 h-full bg-vscode-blue transition-all duration-300"></div>
+                    </div>
+                    <button class="text-vscode-text-secondary hover:text-vscode-text p-1">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                </div>
+                <!-- Settings Button -->
+                <button class="p-1.5 text-vscode-text-secondary hover:text-vscode-text hover:bg-vscode-hover rounded transition-colors" data-event="click:toggleSettings">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Error Banner (conditional) -->
+        <div class="hidden px-4 py-2 bg-vscode-red bg-opacity-20 border-b border-vscode-red text-vscode-red" data-state="error">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                    <span class="text-sm">Agent connection failed. Check your Ollama server.</span>
+                </div>
+                <button class="px-3 py-1 bg-vscode-red bg-opacity-20 hover:bg-opacity-30 rounded text-xs transition-colors">
+                    Retry
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-h-0">
+            <!-- @COMPONENT: MessageHistory [Chat message container with virtualization] -->
+            <div class="flex-1 overflow-hidden">
+                <!-- First Run Screen -->
+                <div class="flex flex-col items-center justify-center h-full p-8 text-center" data-state="first-run">
+                    <div class="max-w-md">
+                        <div class="w-16 h-16 bg-vscode-blue bg-opacity-20 rounded-2xl flex items-center justify-center mb-6 mx-auto">
+                            <i data-lucide="brain-circuit" class="w-8 h-8 text-vscode-blue"></i>
+                        </div>
+                        <h1 class="text-xl font-semibold mb-3">Welcome to vllama</h1>
+                        <p class="text-vscode-text-secondary mb-6 leading-relaxed">
+                            Your local AI coding assistant. To get started, I need to index your workspace to understand your codebase structure and context.
+                        </p>
+                        <button class="px-6 py-2.5 bg-vscode-blue hover:bg-opacity-80 rounded font-medium transition-colors" data-event="click:startIndexing">
+                            Index Workspace
+                        </button>
+                        <p class="text-xs text-vscode-text-secondary mt-3">
+                            This respects your .gitignore and stores data locally
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Message History -->
+                <div class="h-full overflow-y-auto" data-state="chat" style="display: none;">
+                    <div class="p-4 space-y-4">
+                        <!-- @MAP: messages.map(message => ( -->
+                        <!-- @COMPONENT: ChatRow [Individual message display] -->
+                        <div class="flex space-x-3" data-mock="true">
+                            <div class="flex-shrink-0 w-8 h-8 bg-vscode-blue bg-opacity-20 rounded-full flex items-center justify-center">
+                                <i data-lucide="user" class="w-4 h-4 text-vscode-blue"></i>
+                            </div>
+                            <div class="flex-1 space-y-2">
+                                <div class="text-sm" data-bind="message.text">
+                                    How can I refactor the database connection logic from server.ts into a separate db.ts file?
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Agent Response with Reasoning -->
+                        <div class="flex space-x-3" data-mock="true">
+                            <div class="flex-shrink-0 w-8 h-8 bg-vscode-green bg-opacity-20 rounded-full flex items-center justify-center">
+                                <i data-lucide="bot" class="w-4 h-4 text-vscode-green"></i>
+                            </div>
+                            <div class="flex-1 space-y-3">
+                                <!-- Agent Message -->
+                                <div class="text-sm leading-relaxed">
+                                    I'll help you refactor the database connection logic. Let me analyze your current server.ts file and create a clean separation of concerns.
+                                </div>
+
+                                <!-- @COMPONENT: InspectableReasoning [Glass Box reasoning tree] -->
+                                <div class="bg-vscode-surface border border-vscode-border rounded-lg">
+                                    <button class="w-full flex items-center justify-between p-3 text-left hover:bg-vscode-hover transition-colors" data-event="click:toggleReasoning">
+                                        <div class="flex items-center space-x-2">
+                                            <i data-lucide="chevron-right" class="w-3 h-3 transition-transform" data-state="collapsed"></i>
+                                            <span class="text-xs font-medium text-vscode-text-secondary">REASONING</span>
+                                        </div>
+                                        <span class="text-xs text-vscode-text-secondary">Analyzed server.ts, planning refactor...</span>
+                                    </button>
+                                    
+                                    <!-- Expanded Reasoning Tree -->
+                                    <div class="hidden border-t border-vscode-border" data-state="expanded">
+                                        <div class="p-3 space-y-2">
+                                            <!-- Context Step -->
+                                            <div class="flex items-start space-x-2 text-xs">
+                                                <i data-lucide="search" class="w-3 h-3 text-vscode-blue mt-0.5"></i>
+                                                <div>
+                                                    <div class="font-medium text-vscode-blue">Context Analysis</div>
+                                                    <div class="text-vscode-text-secondary mt-1">Found database connection in server.ts lines 15-32</div>
+                                                </div>
+                                            </div>
+                                            
+                                            <!-- Tool Call Step -->
+                                            <div class="flex items-start space-x-2 text-xs">
+                                                <i data-lucide="wrench" class="w-3 h-3 text-vscode-yellow mt-0.5"></i>
+                                                <div>
+                                                    <div class="font-medium text-vscode-yellow">Tool Call: read_file</div>
+                                                    <div class="text-vscode-text-secondary mt-1 font-mono">read_file("server.ts")</div>
+                                                </div>
+                                            </div>
+                                            
+                                            <!-- Planning Step -->
+                                            <div class="flex items-start space-x-2 text-xs">
+                                                <i data-lucide="lightbulb" class="w-3 h-3 text-vscode-green mt-0.5"></i>
+                                                <div>
+                                                    <div class="font-medium text-vscode-green">Refactor Plan</div>
+                                                    <div class="text-vscode-text-secondary mt-1">
+                                                        1. Extract connection logic to db.ts<br>
+                                                        2. Export connection function<br>
+                                                        3. Update server.ts imports
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Diff Badge -->
+                                <div class="flex items-center space-x-2">
+                                    <button class="inline-flex items-center space-x-1 px-2 py-1 bg-vscode-yellow bg-opacity-20 text-vscode-yellow rounded text-xs hover:bg-opacity-30 transition-colors" data-event="click:viewDiff" data-tool-call-id="diff-123">
+                                        <i data-lucide="file-diff" class="w-3 h-3"></i>
+                                        <span>2 files changed</span>
+                                    </button>
+                                    <span class="text-xs text-vscode-text-secondary">Press Ctrl+D to review</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Streaming Message -->
+                        <div class="flex space-x-3" data-mock="true">
+                            <div class="flex-shrink-0 w-8 h-8 bg-vscode-green bg-opacity-20 rounded-full flex items-center justify-center">
+                                <i data-lucide="bot" class="w-4 h-4 text-vscode-green"></i>
+                            </div>
+                            <div class="flex-1 space-y-2">
+                                <div class="text-sm leading-relaxed">
+                                    I'm analyzing your authentication patterns<span class="inline-block w-2 h-4 bg-vscode-text ml-1 animate-pulse"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- @COMPONENT: Composer [Message input area] -->
+            <div class="border-t border-vscode-border bg-vscode-panel p-4 shrink-0">
+                <div class="relative">
+                    <textarea 
+                        class="w-full bg-vscode-input border border-vscode-border rounded-lg px-4 py-3 pr-12 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-vscode-blue focus:border-transparent transition-colors" 
+                        placeholder="Ask vllama anything about your code..."
+                        rows="3"
+                        data-bind="userInput"
+                        data-event="keydown:handleKeydown"
+                        data-mock="true"
+                    ></textarea>
+                    <button 
+                        class="absolute bottom-3 right-3 p-1.5 text-vscode-text-secondary hover:text-vscode-blue transition-colors disabled:opacity-50"
+                        data-event="click:sendMessage"
+                        data-mock="true"
+                    >
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between mt-2 text-xs text-vscode-text-secondary">
+                    <div class="flex items-center space-x-4">
+                        <span>Press Enter to send, Shift+Enter for new line</span>
+                        <span class="px-2 py-0.5 bg-vscode-surface rounded">Ctrl+/</span>
+                    </div>
+                    <div data-bind="tokenCount">0/4096 tokens</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: VllamaApp -->
+
+    <!-- @COMPONENT: Settings [Settings panel overlay] -->
+    <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" data-state="settings" style="display: none;">
+        <div class="bg-vscode-panel border border-vscode-border rounded-lg w-full max-w-2xl max-h-[80vh] overflow-hidden">
+            <div class="flex items-center justify-between p-4 border-b border-vscode-border">
+                <h2 class="text-lg font-semibold">Settings</h2>
+                <button class="p-1 text-vscode-text-secondary hover:text-vscode-text" data-event="click:closeSettings">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-6 overflow-y-auto">
+                <div>
+                    <label class="block text-sm font-medium mb-2">System Prompt</label>
+                    <textarea 
+                        class="w-full bg-vscode-input border border-vscode-border rounded px-3 py-2 text-sm h-32 resize-none focus:outline-none focus:ring-2 focus:ring-vscode-blue"
+                        placeholder="Enter custom system prompt..."
+                        data-bind="systemPrompt"
+                    ></textarea>
+                    <p class="text-xs text-vscode-text-secondary mt-1">Customize how vllama behaves and responds</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Remember Threshold</label>
+                    <select class="w-full bg-vscode-input border border-vscode-border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-vscode-blue">
+                        <option>Always ask</option>
+                        <option>Auto-remember important changes</option>
+                        <option>Never remember</option>
+                    </select>
+                    <p class="text-xs text-vscode-text-secondary mt-1">Control when vllama saves context to memory</p>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t border-vscode-border">
+                    <button class="px-4 py-2 text-vscode-text-secondary hover:text-vscode-text transition-colors" data-event="click:closeSettings">
+                        Cancel
+                    </button>
+                    <button class="px-4 py-2 bg-vscode-blue hover:bg-opacity-80 rounded transition-colors" data-event="click:saveSettings">
+                        Save
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: Settings -->
+
+    <!-- @COMPONENT: Toast [Notification system] -->
+    <div class="fixed bottom-4 right-4 z-50" data-state="toast" style="display: none;">
+        <div class="bg-vscode-surface border border-vscode-border rounded-lg shadow-lg p-4 min-w-72">
+            <div class="flex items-start space-x-3">
+                <i data-lucide="check-circle" class="w-5 h-5 text-vscode-green mt-0.5"></i>
+                <div class="flex-1">
+                    <div class="text-sm font-medium" data-bind="toast.message">Files successfully updated</div>
+                    <div class="flex items-center space-x-2 mt-2">
+                        <button class="text-xs text-vscode-blue hover:underline" data-event="click:undoWrite">
+                            Undo
+                        </button>
+                        <button class="text-xs text-vscode-blue hover:underline" data-event="click:openFile">
+                            Open db.ts
+                        </button>
+                    </div>
+                </div>
+                <button class="text-vscode-text-secondary hover:text-vscode-text" data-event="click:closeToast">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: Toast -->
+
+    <!-- @COMPONENT: IndexingReport [Modal for indexing results] -->
+    <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" data-state="indexing-report" style="display: none;">
+        <div class="bg-vscode-panel border border-vscode-border rounded-lg w-full max-w-lg">
+            <div class="flex items-center justify-between p-4 border-b border-vscode-border">
+                <h2 class="text-lg font-semibold">Indexing Complete</h2>
+                <button class="p-1 text-vscode-text-secondary hover:text-vscode-text" data-event="click:closeIndexingReport">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-4">
+                <div class="flex items-center space-x-2 text-vscode-green">
+                    <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    <span class="font-medium">Workspace successfully indexed</span>
+                </div>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-vscode-text-secondary">Files processed:</span>
+                        <span>247</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-vscode-text-secondary">Code files:</span>
+                        <span>89</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-vscode-text-secondary">Knowledge entries:</span>
+                        <span>156</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-vscode-text-secondary">Time taken:</span>
+                        <span>12.3s</span>
+                    </div>
+                </div>
+                <div class="flex justify-end pt-4 border-t border-vscode-border">
+                    <button class="px-4 py-2 bg-vscode-blue hover:bg-opacity-80 rounded transition-colors" data-event="click:closeIndexingReport">
+                        Get Started
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: IndexingReport -->
+
+    <script>
+        // TODO: Implement IPC communication with extension host
+        // TODO: Implement state management with Preact context
+        // TODO: Implement message virtualization for performance
+        // TODO: Implement keyboard navigation and accessibility features
+        
+        (function() {
+            // Initialize Lucide icons
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+
+            // Mock state management for demonstration
+            let currentState = 'first-run'; // first-run, chat, settings, etc.
+            
+            // Toggle between states for demo
+            function toggleState() {
+                const states = ['first-run', 'chat'];
+                const currentIndex = states.indexOf(currentState);
+                const nextIndex = (currentIndex + 1) % states.length;
+                currentState = states[nextIndex];
+                
+                // Hide all state-dependent elements
+                document.querySelectorAll('[data-state]').forEach(el => {
+                    el.style.display = 'none';
+                });
+                
+                // Show current state elements
+                document.querySelectorAll(`[data-state="${currentState}"]`).forEach(el => {
+                    el.style.display = el.dataset.state === 'chat' ? 'block' : 'flex';
+                });
+            }
+
+            // Reasoning toggle functionality
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('[data-event="click:toggleReasoning"]')) {
+                    const button = e.target.closest('[data-event="click:toggleReasoning"]');
+                    const chevron = button.querySelector('[data-lucide="chevron-right"]');
+                    const expanded = button.parentElement.querySelector('[data-state="expanded"]');
+                    
+                    if (expanded.style.display === 'none' || !expanded.style.display) {
+                        expanded.style.display = 'block';
+                        chevron.style.transform = 'rotate(90deg)';
+                    } else {
+                        expanded.style.display = 'none';
+                        chevron.style.transform = 'rotate(0deg)';
+                    }
+                }
+                
+                if (e.target.closest('[data-event="click:startIndexing"]')) {
+                    toggleState();
+                }
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', function(e) {
+                // Ctrl+D for diff view
+                if (e.ctrlKey && e.key === 'd') {
+                    e.preventDefault();
+                    console.log('Open diff view');
+                }
+                
+                // Escape for closing modals
+                if (e.key === 'Escape') {
+                    document.querySelectorAll('[data-state="settings"], [data-state="indexing-report"]').forEach(el => {
+                        el.style.display = 'none';
+                    });
+                }
+            });
+
+            // Initialize with first-run state
+            setTimeout(() => {
+                document.querySelectorAll('[data-state="chat"]').forEach(el => {
+                    el.style.display = 'none';
+                });
+            }, 100);
+        })();
+    </script>
+</body>
+</html>
