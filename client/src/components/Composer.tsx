@@ -1,5 +1,5 @@
 import { Send } from 'lucide-react';
-import { useState, useRef } from 'react';
+import { useState, useRef } from 'preact/hooks';
 import { useVllama } from '../context/VllamaContext';
 
 export function Composer() {

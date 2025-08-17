@@ -1,0 +1,76 @@
+Your initial build of the `vllama` frontend was exceptionally fast and comprehensive. The logical structure within `client/src` is excellent and perfectly captures the functional requirements. We are now moving into Phase 2, which involves a strategic refactoring of the foundation to meet our production performance targets and the completion of all UI features.
+
+This prompt is your guide for this next phase.
+
+---
+
+### **1. Strategic Refinement: The "Golden Path" Pivot**
+
+Your initial work established the "what." Now we need to refine the "how" to align with our core principles of **Performance First** and **Seamless Integration**.
+
+**1.1. Deconstruct the Server Architecture**
+*   **Context:** The `vllama` UI is a pure client-side application that will run in a VS Code Webview. It has no server component; all backend logic is handled by the VS Code extension itself.
+*   **Action:** **Delete the `server/`, `shared/`, and `drizzle.config.ts` directories.** They are not needed for this project.
+*   **Action:** In `package.json`, remove all server-related dependencies (`express`, `drizzle-orm`, `connect-pg-simple`, `passport`, etc.).
+
+**1.2. Purge the UI Component Library**
+*   **Context:** To achieve our "zero-footprint" goal and minimal bundle size, we will not use a general-purpose component library like `shadcn/ui`. We will build a small, bespoke set of components styled directly with VS Code's theme variables.
+*   **Action:** **Delete the `client/src/components/ui` directory.**
+*   **Action:** Remove all `@radix-ui/*` dependencies and other `shadcn` related libraries from `package.json`.
+*   **Action:** When a primitive component (like a button or dialog) is needed by a feature component (like `Composer` or `Settings`), you are to create a new, minimal version from scratch inside `client/src/components`.
+
+**1.3. Correct the Technical Stack to Preact**
+*   **Context:** This is the most critical step to meet our performance budgets. We must switch from the React runtime to Preact.
+*   **Action:** In `package.json`, **remove `react` and `react-dom`**. Keep `preact`.
+*   **Action:** Update `vite.config.ts` to use `@preact/preset-vite` instead of `@vitejs/plugin-react`. This will automatically set up the `preact/compat` alias that allows most React-like code to work seamlessly.
+    ```typescript
+    // vite.config.ts
+    import { defineConfig } from "vite"
+    import preact from "@preact/preset-vite"
+    
+    export default defineConfig({
+      plugins: [preact()],
+      // ... your other config
+    })
+    ```
+*   **Action:** Update `client/src/main.tsx` to use Preact's `render` function instead of React's `createRoot`.
+*   **Action:** Refactor the existing component code in `client/src` to resolve any minor incompatibilities. This is typically limited to minor syntax changes. The core logic should remain the same.
+
+**1.4. Consolidate the Project Structure**
+*   **Action:** Move all remaining code from the `client/` directory up to the project root. The project should have a single `src/` directory.
+*   **Action:** Delete the `app/`, `hooks/`, and `lib/` directories and consolidate their contents into the new `src/` directory structure as defined in the master brief (e.g., `src/hooks`, `src/utils`). The `globals.css` file should become `src/index.css`.
+
+---
+
+### **2. Feature Completion Roadmap**
+
+Now that the foundation is corrected, your next task is to complete the implementation of all features defined in the v1.2 UI/UX specification.
+
+**2.1. Phase 2: Core Interaction Loop**
+*   **`MessageHistory.tsx`:** Implement **`react-window`** for virtualization. The component must be able to render 10,000 messages while maintaining smooth scrolling and staying within its memory budget.
+*   **`InspectableReasoning.tsx`:** Build the full, multi-level collapsible tree. Ensure it correctly renders the structured `ReasoningStep` data and visually flags unsafe file paths.
+*   **Secure Diff Flow:**
+    *   Implement the **inline diff badge** in `ChatRow.tsx`.
+    *   Implement the **confirmation toast** with "Undo" and "Open File" actions.
+    *   Ensure the full keyboard flow (`Ctrl+D`, `Ctrl+Enter`, `Esc`) is functional for diff management.
+
+**2.2. Phase 3: Application States & Robustness**
+*   **State Machine:** Wire up all components to the `agentStatus` to ensure all 8 states are visually represented correctly.
+*   **Onboarding & Empty States:** Implement the `FirstRun.tsx` component for new workspaces and the `ErrorBanner.tsx` for connection issues.
+*   **Indexing UI:** Build the full indexing flow: header progress bar, cancel button, and the post-completion `IndexingReport.tsx` modal.
+*   **Settings Panel:** Implement the `Settings.tsx` component with controls for the system prompt and remember threshold.
+
+**2.3. Phase 4: Performance & Polish**
+*   **Performance Audit:** Profile the application to eliminate unnecessary re-renders.
+*   **Bundle Size Audit:** Analyze the final build output and ensure the gzipped JS bundle is under **150 KB**.
+*   **Accessibility Pass:** Perform a full keyboard navigation and screen-reader smoke test.
+
+---
+
+### **3. Your Next Immediate Task**
+
+1.  Begin the **"Phase 0: Foundational Cleanup & Alignment"** steps outlined above.
+2.  Your first goal is to get the application running and building with **Vite + Preact**, with the server and `shadcn/ui` dependencies completely removed.
+3.  Confirm that the existing application logic still functions on the new Preact foundation by sending and receiving a mock message.
+
+This course correction is a standard part of agile development. Your initial work on the application's logic was excellent and will be fully preserved. This next phase is about ensuring that logic is built on the high-performance foundation that will make `vllama` a success.

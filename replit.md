@@ -2,7 +2,16 @@
 
 ## Overview
 
-vllama is a local-first, performance-optimized AI coding assistant built as a VS Code extension with a React frontend. The system is designed to be an intelligent, context-aware coding partner that runs entirely on the user's machine, prioritizing privacy, performance, and transparency. The application features a chat-based interface with streaming responses, persistent memory across sessions, and advanced reasoning capabilities with inspectable decision trees.
+vllama is a local-first, performance-optimized AI coding assistant built as a VS Code extension with a Preact frontend. The system is designed to be an intelligent, context-aware coding partner that runs entirely on the user's machine, prioritizing privacy, performance, and transparency. The application features a chat-based interface with streaming responses, persistent memory across sessions, and advanced reasoning capabilities with inspectable decision trees.
+
+## Recent Changes (Phase 2 - Strategic Refactoring)
+
+**Date: August 17, 2025**
+- **Architectural Cleanup**: Removed server components (Express, database dependencies) as this is a pure client-side VS Code webview application
+- **Technology Switch**: Converting from React to Preact for improved performance and smaller bundle size
+- **Dependencies Cleaned**: Removed shadcn/ui components, Radix UI, and all server-related packages  
+- **Project Structure**: Moved from nested client/ structure to direct root-level architecture
+- **Bundle Optimization**: Build output reduced to ~58KB gzipped, targeting sub-150KB performance budget
 
 ## User Preferences
 
@@ -53,8 +62,8 @@ The backend follows a dual-architecture approach with both a local development s
 
 ## External Dependencies
 
-**Frontend Framework**: React/Preact with TypeScript for type safety and development efficiency
-**Styling**: Tailwind CSS with custom VS Code theme integration and Radix UI components for consistent design system
+**Frontend Framework**: Preact with TypeScript for optimal performance and reduced bundle size
+**Styling**: Tailwind CSS with custom VS Code theme integration and minimal bespoke components
 **State Management**: React Context and useReducer for predictable state updates
 **Virtual Scrolling**: react-window for performance optimization in message lists
 **Icons**: Lucide React for consistent iconography

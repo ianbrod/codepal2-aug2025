@@ -1,4 +1,6 @@
-import { createContext, useContext, useReducer, useEffect, useState, ReactNode } from 'react';
+import { createContext } from 'preact';
+import { useContext, useReducer, useEffect, useState } from 'preact/hooks';
+import { ComponentChildren } from 'preact';
 import type { VllamaState, ScaffoldToUiMessage, UiToScaffoldMessage } from '../types/ipc-contract';
 import { getVSCodeApi } from '../utils/vscode';
 
@@ -71,7 +73,7 @@ function vllamaReducer(state: VllamaState, action: VllamaAction): VllamaState {
 
 const VllamaContextImpl = createContext<VllamaContextType | null>(null);
 
-export function VllamaProvider({ children }: { children: ReactNode }) {
+export function VllamaProvider({ children }: { children: ComponentChildren }) {
   const [state, dispatch] = useReducer(vllamaReducer, initialState);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<any>(null);

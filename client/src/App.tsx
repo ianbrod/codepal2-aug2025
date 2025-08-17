@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'preact/hooks';
 import { VllamaProvider } from './context/VllamaContext';
 import { Header } from './components/Header';
 import { ErrorBanner } from './components/ErrorBanner';

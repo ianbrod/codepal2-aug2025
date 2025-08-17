@@ -1,6 +1,6 @@
 import { Settings } from 'lucide-react';
 import { useVllama } from '../context/VllamaContext';
-import { useState } from 'react';
+import { useState } from 'preact/hooks';
 
 interface HeaderProps {
   onSettingsToggle: () => void;

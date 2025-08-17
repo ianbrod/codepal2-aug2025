@@ -2,7 +2,7 @@ import { FixedSizeList as List } from 'react-window';
 import { useVllama } from '../context/VllamaContext';
 import { ChatRow } from './ChatRow';
 import { FirstRun } from './FirstRun';
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect } from 'preact/hooks';
 
 const MESSAGE_HEIGHT = 100; // Approximate height per message
 
