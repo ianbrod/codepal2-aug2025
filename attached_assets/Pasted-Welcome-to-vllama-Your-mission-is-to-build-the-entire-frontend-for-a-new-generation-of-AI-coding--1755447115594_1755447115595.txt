@@ -1,0 +1,132 @@
+Welcome to `vllama`. Your mission is to build the entire frontend for a new generation of AI coding assistant, starting from a clean slate. This document is your single source of truth.
+
+Our product is a local-first, performance-obsessed AI partner for developers. Our core principles are **Performance First**, **Absolute Privacy**, and **Radical Transparency (The "Glass Box" Model)**. The UI you build will be the embodiment of these principles: it must feel instantaneous, deeply integrated into VS Code, and completely trustworthy.
+
+---
+
+### **Phase 0: The Foundation - Setup, State, and Styling**
+
+**Objective:** To establish a robust, standards-compliant project foundation. By the end of this phase, we will have a minimal "app shell" that correctly communicates with a mocked backend and is styled natively within VS Code.
+
+**0.1. Authoritative Technical Stack**
+*   **Framework:** **Preact + TypeScript**. Initialize the project using the **Vite + Preact + TypeScript** template.
+*   **Styling:** Plain CSS / CSS Modules. **No CSS-in-JS libraries.** The UI must be styled using VS Code's theme CSS variables for a native look and feel.
+*   **Key Libraries:** `lucide-react` for icons, `react-window` for message list virtualization.
+
+**0.2. The IPC Contract (Your API Layer)**
+*   Create `src/types/ipc-contract.ts` and implement this exact contract. This is the non-negotiable communication protocol between the webview and the VS Code Extension Host.
+
+    ```typescript
+    // src/types/ipc-contract.ts
+
+    // UI -> Scaffold (Extension Host)
+    export type UiToScaffoldMessage = 
+      | { type: 'ui_ready' }
+      | { type: 'user_prompt'; payload: { text: string } }
+      | { type: 'view_diff'; payload: { toolCallId: string } }
+      | { type: 'approve_diff'; payload: { toolCallId: string } }
+      | { type: 'reject_diff'; payload: { toolCallId: string } }
+      | { type: 'start_indexing' };
+
+    // Scaffold (Extension Host) -> UI
+    export type ScaffoldToUiMessage =
+      | { type: 'state_update'; payload: VllamaState }
+      | { type: 'agent_status_update'; payload: { status: AgentStatus } }
+      | { type: 'add_message'; payload: { message: VllamaMessage } }
+      | { type: 'stream_token'; payload: { messageId: string; token: string } }
+      | { type: 'stream_end'; payload: { messageId: string } }
+      | { type: 'show_error'; payload: { title: string; message: string } }
+      | { type: 'show_toast'; payload: { message: string, actions?: { label: string, toolCallId: string, command: 'undo_write' | 'open_file' }[] } };
+
+    // Data Structures
+    export type AgentStatus = 'idle' | 'connecting' | 'thinking_triage' | 'escalating' | 'thinking_primary' | 'indexing' | 'diff_pending' | 'error' | 'restarting';
+
+    export interface VllamaMessage { id: string; sender: 'user' | 'agent'; text: string; isStreaming?: boolean; reasoningTree?: ReasoningStep[]; diffBadge?: { text: string; toolCallId: string }; }
+    export interface ReasoningStep { kind: 'summary' | 'context' | 'tool_call' | 'result' | 'lifecycle'; title: string; content: any; children?: ReasoningStep[]; isUnsafe?: boolean; }
+    export interface VllamaState { messages: VllamaMessage[]; agentStatus: AgentStatus; isIndexed: boolean; }
+    ```
+
+**0.3. Application Structure & State Management**
+1.  Create `src/context/VllamaContext.tsx` to manage the `VllamaState` using Preact's `createContext` and `useReducer`.
+2.  In `App.tsx`, set up the global `message` event listener to handle all incoming `ScaffoldToUiMessage` types and dispatch updates to the context.
+3.  Create `src/utils/vscode.ts` to wrap `acquireVsCodeApi()` for easy mocking and type safety.
+4.  Create a single `src/index.css` file and populate it with the VS Code theme variables to be used for all styling.
+
+**✅ Definition of Done for Phase 0:**
+*   A Vite + Preact project is set up and builds successfully.
+*   The `App.tsx` shell can send a `user_prompt` and receive a mock `add_message` response, correctly updating its state.
+*   All initial styling uses VS Code CSS variables.
+
+---
+
+### **Phase 1: Core Interaction Loop - Trust & Transparency**
+
+**Objective:** To build the primary user interaction loop, focusing on the "Glass Box" model and the secure approval workflow.
+
+**1.1. Implement Core Components**
+*   Build the core presentational components: `Header.tsx`, `Composer.tsx`, `MessageHistory.tsx`, and `ChatRow.tsx`.
+*   Wire them up to the `VllamaContext` to display application state.
+
+**1.2. Build the "Glass Box" (`InspectableReasoning.tsx`)**
+*   The component must be collapsed by default, showing only a one-line summary from the first `ReasoningStep`.
+*   When expanded, it must render a **collapsible, multi-level tree** that recursively renders its children.
+*   Visually flag any `ReasoningStep` where `isUnsafe: true` with a red `$(alert)` icon and a strikethrough on the relevant content.
+
+**1.3. Build the Secure Diff Flow**
+*   **Inline Diff Badge:** In `ChatRow.tsx`, render a clickable badge when an agent message contains a `diffBadge`. Clicking it must dispatch a `view_diff` message.
+*   **Confirmation Toast:** Implement a `Toast.tsx` component that appears upon receiving a `show_toast` message. The toast must support actionable buttons like "[Undo]" and "[Open File]", which dispatch their respective IPC messages.
+*   **Keyboard Ergonomics:** The diff approval flow must be fully keyboard-navigable (`Ctrl+D` to open, `Ctrl+Enter` to approve, `Esc` to reject).
+
+**✅ Definition of Done for Phase 1:**
+*   A user can have a full conversation with a mocked agent.
+*   The "Reasoning" tree is fully functional, including security highlighting.
+*   A user can be presented with a diff badge, trigger the diff view, and see a confirmation toast upon (mocked) approval.
+
+---
+
+### **Phase 2: Application States & Robustness**
+
+**Objective:** To make the application robust by handling all possible agent states, including onboarding, indexing, and errors.
+
+**2.1. Implement the Full State Machine**
+*   Wire up the `Header.tsx`'s **Lifecycle Status Pill** and the `Composer.tsx` to reflect all 8 `AgentStatus` types. The UI must provide clear feedback for each state (e.g., disabling input, showing spinners, changing text).
+
+**2.2. Implement Onboarding & Empty States**
+*   If `isIndexed` is `false` and the message history is empty, render a **`FirstRun.tsx`** component with an `[Index Workspace]` button.
+*   If `agentStatus` is `error`, display a persistent **`ErrorBanner.tsx`** at the top of the webview with a "Retry" button.
+
+**2.3. Implement the Full Indexing UI**
+*   When `agentStatus` is `indexing`, the `Header` must show a **linear progress bar** and a "Cancel" button.
+*   Upon receiving an `indexing_complete` message, display a toast. Clicking "View Report" must open a **modal (`IndexingReport.tsx`)** detailing the results.
+
+**2.4. Implement the Settings Panel (`Settings.tsx`)**
+*   The gear icon in the `Header` must toggle a simple settings UI.
+*   This panel will allow the user to edit the "System Prompt" and the "Remember Threshold."
+
+**✅ Definition of Done for Phase 2:**
+*   The UI gracefully handles every agent state defined in the spec.
+*   A new user is correctly guided through the indexing flow.
+*   Errors are clearly communicated and recoverable.
+
+---
+
+### **Phase 3: Performance Hardening & Final Polish**
+
+**Objective:** To conduct the final engineering pass, ensuring the application meets its strict performance and accessibility targets.
+
+**3.1. Implement Virtualization**
+*   Refactor `MessageHistory.tsx` to use **`react-window`**. The implementation must support dynamic row heights and meet the `<50MB` memory budget under a 10,000-message stress test.
+
+**3.2. Performance & Bundle Audit**
+*   Audit all components for unnecessary re-renders. Aggressively use Preact Signals or `useMemo`/`useCallback`.
+*   Analyze the final Vite build output. Ensure the final gzipped JS bundle is under **150 KB**.
+
+**3.3. Accessibility Pass (WCAG 2.1 AA)**
+*   **Focus Order:** Manually test and verify a logical and predictable tab order.
+*   **ARIA Roles:** Add all necessary ARIA roles and labels. The status pill must use `role="status"` and `aria-live="polite"`.
+*   **Contrast Test:** Manually verify contrast ratios against default VS Code themes.
+
+**✅ Final Definition of Done:**
+*   All features from the v1.2 UI/UX spec are fully implemented.
+*   All performance budgets (TTI, memory, bundle size) are met.
+*   All accessibility requirements are fulfilled.
